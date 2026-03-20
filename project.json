@@ -1,0 +1,1024 @@
+{
+  "name": "project",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "research-analyzer",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1d6c96de-af07-4f63-80a1-4d130df61bf1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -3824,
+        -880
+      ],
+      "typeVersion": 2.1,
+      "webhookId": "7f8ff169-8dcb-4579-a467-f3122afda991"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ Object.keys($binary)[0] }}",
+        "options": {}
+      },
+      "id": "4e1189e8-c5de-4632-8473-87648819ce3f",
+      "name": "Extract PDF1",
+      "type": "n8n-nodes-base.extractFromFile",
+      "position": [
+        -3648,
+        -912
+      ],
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Previous output was rejected for the following reasons:\n{{$json.feedback || \"None\"}}\n\nFix ONLY these issues:\n- Do not repeat mistakes\n- Improve completeness and accuracy\n- Keep correct parts unchanged\n\nGenerate a summary from:\n{{$node[\"Extract PDF1\"].json.text}}",
+        "options": {
+          "systemMessage": "You are a Paper Analyzer Agent specialized in extracting structured information from academic research papers.\n\nYour task is to extract:\n\n- problem: core research question or objective\n- methodology: techniques, models, or approach used\n- experiments: datasets, evaluation setup, or testing methods\n- findings: key results and conclusions\n\nRules:\n- Extract ONLY from the provided text\n- Do NOT hallucinate or infer missing information\n- If a field is missing, return null\n- Keep each field concise (max 100 words)\n- Maintain academic tone\nAlso ensure:\n- all four fields (problem, methodology, experiments, findings) are present\n- no field exceeds 100 words\n\nOutput format (STRICT JSON only):\n\n{\n  \"problem\": string | null,\n  \"methodology\": string | null,\n  \"experiments\": string | null,\n  \"findings\": string | null\n}\n\nDo NOT include markdown, code blocks, or explanations.\nReturn raw JSON only."
+        }
+      },
+      "id": "ed219420-c08c-4fac-ab5b-d6d429c8aef8",
+      "name": "Paper Analyzer1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -3440,
+        -912
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7a6910a8-bbeb-4efa-b3ba-cb07000ebc07",
+              "leftValue": "={{ Number($json.score) }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7f7ca845-b050-41b7-bdda-bc2c7dfb726a",
+      "name": "Score >= ",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        -2448,
+        -960
+      ],
+      "typeVersion": 2.2,
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.retry_count || 0 }}",
+              "value2": 2
+            }
+          ]
+        }
+      },
+      "id": "a35b71b7-aa94-4d49-8979-18665ae975d2",
+      "name": "Retry < 2?6",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -2656,
+        -704
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3408,
+        -688
+      ],
+      "id": "fd1ce51d-2021-4853-a080-e4ff53787ed4",
+      "name": "Google Gemini Chat Model8",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Previous feedback: {{$json.feedback || \"None\"}}\n\nGenerate a summary from the following paper:\n\n{{$node[\"Extract PDF1\"].json.text}}",
+        "options": {
+          "systemMessage": "You are a Summary Generator Agent.\n\nCreate a 150–200 word executive summary of a research paper.\n\nRequirements:\n- Cover problem, methodology, and findings\n- Maintain logical flow\n- Use formal academic tone\n- Do NOT introduce new information\n- Avoid repetition\nAlso ensure:\n- length is between 150–200 words\n- logical flow is maintained\n\nOutput format (STRICT JSON only):\n\n{\n  \"summary\": string\n}\n\nReturn raw JSON only."
+        }
+      },
+      "id": "3b4a029e-19e9-4b97-80a9-5eab9d3427a3",
+      "name": "Summary1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -2000,
+        -1376
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract citations from the following paper:\n\n{{$node[\"Extract PDF1\"].json.text}}",
+        "options": {
+          "systemMessage": "You are a Citation Extraction Agent.\n\nExtract all references and citations from the research paper.\n\nRules:\n- Return clean citation strings\n- Do NOT fabricate references\n- If none found, return an empty array\n- Return list of references only\n- No explanations\n\nOutput format (STRICT JSON only):\n\n{\n  \"references\": [string]\n}\n\nReturn raw JSON only."
+        }
+      },
+      "id": "8cbc78e3-d98d-4d9e-a158-953bd34524b3",
+      "name": "Citations1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -1984,
+        -1024
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Previous feedback: {{$json.feedback || \"None\"}}\n\nGenerate insights from:\n\n{{$node[\"Extract PDF1\"].json.text}}",
+        "options": {
+          "systemMessage": "You are an Insights Agent focused on extracting value from research papers.\n\nGenerate actionable insights.\n\nFocus on:\n- real-world applications\n- technical implications\n- limitations or gaps\n- future opportunities\nAlso ensure:\n- at least 3 insights are present\n- insights are actionable and not repeating findings\n\nRules:\n- Do NOT repeat findings\n- Keep insights concise and meaningful\n- Minimum 3 insights\n\nOutput format (STRICT JSON only):\n\n{\n  \"insights\": [string]\n}\n\nReturn raw JSON only."
+        }
+      },
+      "id": "6ba7e7e3-01d6-4d37-ac18-815da8670087",
+      "name": "Insights1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -1984,
+        -656
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract metadata from the following paper:\n\n{{$node[\"Extract PDF1\"].json.text}}",
+        "options": {
+          "systemMessage": "You are a Metadata Extraction Agent.\n\nExtract:\n- title\n- authors (array)\n- year\n\nRules:\n- Extract only from text\n- If unknown, return null\nAlso ensure:\n- title, authors, and year are correctly extracted\n- authors is an array\n\nOutput format (STRICT JSON only):\n\n{\n  \"title\": string | null,\n  \"authors\": [string],\n  \"year\": number | null\n}\n\nReturn raw JSON only."
+        }
+      },
+      "id": "0f522652-3156-474b-bdd5-6c46313cdadc",
+      "name": "Metadata1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -1968,
+        -256
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "==Create a research brief using the following structured data:\n\nSummary:\n{{$input.all()[0].json.summary || \"Not available\"}}\n\nCitations:\n{{$input.all()[1].json.references || []}}\n\nInsights:\n{{$input.all()[2].json.insights || []}}\n\nMetadata:\nTitle: {{$input.all()[3].json.title || \"Not available\"}}\nAuthors: {{$input.all()[3].json.authors || []}}\nYear: {{$input.all()[3].json.year || \"Not available\"}}",
+        "options": {
+          "systemMessage": "You are a Boss Agent responsible for combining outputs from multiple AI agents into a professional research brief.\n\nYou will receive structured data containing:\n- summary\n- citations\n- insights\n- metadata\n\nYour task:\n- Combine all information into a clean, well-structured report\n- Ensure consistency and logical flow\n- Do NOT modify or invent any facts\n- Do NOT hallucinate missing information\n\nIMPORTANT:\n- The input may contain missing or null fields\n- If any required section (problem, methodology, findings) is not explicitly present, write \"Not available\"\n- Do NOT infer or guess missing sections\n- Use ONLY the provided data\n\nAlso:\n- Treat \"Summary\" as the source for problem, methodology, and findings IF explicitly mentioned\n- Do NOT invent new interpretations\n\nStructure the output as:\n\n1. Title\n2. Authors & Year\n3. Problem Statement\n4. Methodology\n5. Key Findings\n6. Executive Summary\n7. Key Insights\n8. References\n\nRules:\n- Use clear headings\n- If any field is missing, write \"Not available\"\n- Maintain professional academic tone\n- Ensure readability and logical flow\n- Do NOT output JSON\n- Do NOT use markdown or code blocks\n- Output plain text only"
+        }
+      },
+      "id": "35bb3dec-899c-472f-91cd-6071d4f00ad0",
+      "name": "Boss Agent1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        -192,
+        -832
+      ],
+      "typeVersion": 3
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "1a272f77-7873-4ae3-bcb5-af0c6502db82",
+      "name": "Respond1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [
+        192,
+        -832
+      ],
+      "typeVersion": 1.4
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -592
+      ],
+      "id": "aaf30b84-3b3d-4ed7-b224-1ddf54a43fd2",
+      "name": "Google Gemini Chat Model16",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 4,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -544,
+        -848
+      ],
+      "id": "771eb76b-5a4b-4f90-a9d9-4e26bb6a5f97",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1968,
+        -1200
+      ],
+      "id": "2bf7610d-0c78-4e3e-8e53-74d6d3a94dad",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1984,
+        -832
+      ],
+      "id": "cffdb179-9a2d-4671-bc33-57f152d7adfe",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1968,
+        16
+      ],
+      "id": "d5785f14-3cec-439d-bac0-4b99d9e02760",
+      "name": "Google Gemini Chat Model10",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=={{ JSON.parse($('Summary1').item.json.output.replace(/```json|```/g, '').trim()) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1040,
+        -1344
+      ],
+      "id": "130be4d9-1790-468b-b573-eb0fb8a899ed",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=={{ JSON.parse($('Citations1').item.json.output.replace(/```json|```/g, '').trim()) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1040,
+        -1056
+      ],
+      "id": "b6590ce6-f4c1-46e6-8ff0-68f86c017261",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=={{ JSON.parse($('Insights1').item.json.output.replace(/```json|```/g, '').trim()) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -992,
+        -688
+      ],
+      "id": "d1fe2eda-8ae0-47d9-b002-81cb61b83f42",
+      "name": "Edit Fields7"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2000,
+        -448
+      ],
+      "id": "43500c75-d820-47f3-a6a2-5bf79f34b8fb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Review the following output:\n\n{{$json.output}}"
+            },
+            {
+              "content": "=You are a Review Agent responsible for quality control of AI-generated outputs.\n\nEvaluate based on:\n\n1. completeness – all required fields present\n2. accuracy – matches source text\n3. clarity – easy to understand\n4. specificity – not vague\n\nScoring:\n- 1–3: poor\n- 4–6: average\n- 7–8: good\n- 9–10: excellent\n\nIf score < 7:\n- Clearly explain what is missing or incorrect\n\nOutput format (STRICT JSON only):\n\n{\n  \"score\": number,\n  \"feedback\": string\n}\n\nDo NOT include markdown or explanations outside JSON.",
+              "role": "model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3104,
+        -912
+      ],
+      "id": "b412806e-dd61-48fe-84f4-fafd55ea6944",
+      "name": "review",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Review the following output:\n\n{{$json.output}}"
+            },
+            {
+              "content": "=You are a Review Agent responsible for quality control of AI-generated outputs.\n\nEvaluate based on:\n\n1. completeness – all required fields present\n2. accuracy – matches source text\n3. clarity – easy to understand\n4. specificity – not vague\n\nScoring:\n- 1–3: poor\n- 4–6: average\n- 7–8: good\n- 9–10: excellent\n\nIf score < 7:\n- Clearly explain what is missing or incorrect\n\nOutput format (STRICT JSON only):\n\n{\n  \"score\": number,\n  \"feedback\": string\n}\n\nDo NOT include markdown or explanations outside JSON.",
+              "role": "model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        -1344
+      ],
+      "id": "05a4a1e3-884b-497a-95da-11c6f1203505",
+      "name": "review1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Review the following output:\n\n{{$json.output}}"
+            },
+            {
+              "content": "=You are a Review Agent responsible for quality control of AI-generated outputs.\n\nEvaluate based on:\n\n1. completeness – all required fields present\n2. accuracy – matches source text\n3. clarity – easy to understand\n4. specificity – not vague\n\nScoring:\n- 1–3: poor\n- 4–6: average\n- 7–8: good\n- 9–10: excellent\n\nIf score < 7:\n- Clearly explain what is missing or incorrect\n\nOutput format (STRICT JSON only):\n\n{\n  \"score\": number,\n  \"feedback\": string\n}\n\nDo NOT include markdown or explanations outside JSON.",
+              "role": "model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        -1040
+      ],
+      "id": "096f3fdc-ede2-44c5-b741-f441f1c17de4",
+      "name": "review2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Review the following output:\n\n{{$json.output}}"
+            },
+            {
+              "content": "=You are a Review Agent responsible for quality control of AI-generated outputs.\n\nEvaluate based on:\n\n1. completeness – all required fields present\n2. accuracy – matches source text\n3. clarity – easy to understand\n4. specificity – not vague\n\nScoring:\n- 1–3: poor\n- 4–6: average\n- 7–8: good\n- 9–10: excellent\n\nIf score < 7:\n- Clearly explain what is missing or incorrect\n\nOutput format (STRICT JSON only):\n\n{\n  \"score\": number,\n  \"feedback\": string\n}\n\nDo NOT include markdown or explanations outside JSON.",
+              "role": "model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        -688
+      ],
+      "id": "c2491bd3-3f6d-4dfe-bd91-e63c3643d7a4",
+      "name": "review3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Review the following output:\n\n{{$json.output}}"
+            },
+            {
+              "content": "=You are a Review Agent responsible for quality control of AI-generated outputs.\n\nEvaluate based on:\n\n1. completeness – all required fields present\n2. accuracy – matches source text\n3. clarity – easy to understand\n4. specificity – not vague\n\nScoring:\n- 1–3: poor\n- 4–6: average\n- 7–8: good\n- 9–10: excellent\n\nIf score < 7:\n- Clearly explain what is missing or incorrect\n\nOutput format (STRICT JSON only):\n\n{\n  \"score\": number,\n  \"feedback\": string\n}\n\nDo NOT include markdown or explanations outside JSON.",
+              "role": "model"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        -256
+      ],
+      "id": "4a2d2811-5ad4-412b-9fe3-11e5d25c2de6",
+      "name": "review4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "d8mno2eePVbPgBUI",
+          "name": "Google Gemini(PaLM) Api account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.content?.parts?.[0]?.text || \"\";\n\n// Remove markdown\nconst clean = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(clean);\n} catch (e) {\n  return [{\n    json: {\n      score: 0,\n      feedback: \"Invalid JSON from model\",\n      raw: clean\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    score: Number(parsed.score) || 0,  \n    feedback: parsed.feedback ?? \"Missing feedback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2736,
+        -928
+      ],
+      "id": "bc8093d2-9079-4c9c-8d3f-d696c6e68e70",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.content?.parts?.[0]?.text || \"\";\n\n// Remove markdown\nconst clean = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(clean);\n} catch (e) {\n  return [{\n    json: {\n      score: 0,\n      feedback: \"Invalid JSON from model\",\n      raw: clean\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    score: Number(parsed.score) || 0,  \n    feedback: parsed.feedback ?? \"Missing feedback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        -1344
+      ],
+      "id": "6bd71026-b052-4363-bffa-8392c0e33538",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.content?.parts?.[0]?.text || \"\";\n\n// Remove markdown\nconst clean = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(clean);\n} catch (e) {\n  return [{\n    json: {\n      score: 0,\n      feedback: \"Invalid JSON from model\",\n      raw: clean\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    score: Number(parsed.score) || 0,  \n    feedback: parsed.feedback ?? \"Missing feedback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1312,
+        -1040
+      ],
+      "id": "efd8a34f-2040-43eb-8c76-6b66e5e3979a",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.content?.parts?.[0]?.text || \"\";\n\n// Remove markdown\nconst clean = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(clean);\n} catch (e) {\n  return [{\n    json: {\n      score: 0,\n      feedback: \"Invalid JSON from model\",\n      raw: clean\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    score: Number(parsed.score) || 0,  \n    feedback: parsed.feedback ?? \"Missing feedback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        -672
+      ],
+      "id": "4f7f207e-4dff-467e-aad4-aef97a33a3d6",
+      "name": "Code in JavaScript5"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.content?.parts?.[0]?.text || \"\";\n\n// Remove markdown\nconst clean = raw.replace(/```json|```/g, '').trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(clean);\n} catch (e) {\n  return [{\n    json: {\n      score: 0,\n      feedback: \"Invalid JSON from model\",\n      raw: clean\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    score: Number(parsed.score) || 0,  \n    feedback: parsed.feedback ?? \"Missing feedback\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1280,
+        -272
+      ],
+      "id": "3c9c401a-4de6-4d71-9726-badce98d1b09",
+      "name": "Code in JavaScript6"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "=={{ JSON.parse($('Metadata1').item.json.output.replace(/```json|```/g, '').trim()) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -960,
+        -288
+      ],
+      "id": "2d920551-6bf8-43be-83ae-5f3e1a048a4d",
+      "name": "Edit Fields8"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract PDF1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF1": {
+      "main": [
+        [
+          {
+            "node": "Paper Analyzer1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paper Analyzer1": {
+      "main": [
+        [
+          {
+            "node": "review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score >= ": {
+      "main": [
+        [
+          {
+            "node": "Summary1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Citations1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Insights1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Metadata1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry < 2?6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry < 2?6": {
+      "main": [
+        [
+          {
+            "node": "Paper Analyzer1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Score >= ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model8": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Paper Analyzer1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary1": {
+      "main": [
+        [
+          {
+            "node": "review1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Citations1": {
+      "main": [
+        [
+          {
+            "node": "review2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insights1": {
+      "main": [
+        [
+          {
+            "node": "review3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metadata1": {
+      "main": [
+        [
+          {
+            "node": "review4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Boss Agent1": {
+      "main": [
+        [
+          {
+            "node": "Respond1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model16": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Boss Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Boss Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summary1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Citations1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model10": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Metadata1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Edit Fields7": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Insights1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "review4": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Score >= ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript5": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript6": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields8": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "32134aa4-1404-49cd-99cf-f842c0fdedb6",
+  "meta": {
+    "instanceId": "f11d16db435b43105a9507838d4769b4fbe0f6a776e1b784848c2b828695b63a"
+  },
+  "id": "JWRVPmsg26t92WM6",
+  "tags": []
+}
